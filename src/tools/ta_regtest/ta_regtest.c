@@ -597,7 +597,7 @@ static ErrorNumber regtest_main( int argc, char **argv )
       }
    }
    /* TypeScript abstract parity: the same two passes, against the registry the
-    * package ships under `./abstract`. The success line carries the function
+    * package ships under `./js/abstract`. The success line carries the function
     * count, so a gate can grep it under --language=c,ts, where a missing server
     * is already a failure. */
    if( retValue == TA_TEST_PASS && doCodegenTest &&
@@ -623,6 +623,31 @@ static ErrorNumber regtest_main( int argc, char **argv )
       else
       {
          ABSTRACT_SERVER_MISSING("ts", codegenLanguageFilter, retValue);
+      }
+   }
+   /* The same two passes against the routed `ta-lib/abstract`, with the engine
+    * forced; the transport holds every abstract_call reply to its evidence. */
+   if( retValue == TA_TEST_PASS && doCodegenTest &&
+       svLanguageEnabled( codegenLanguageFilter, "tswasm" ) )
+   {
+      CodegenPipe tswasmAbstractPipe;
+      const char *const tswasmArgv[] = {"node", "ta_codegen_ts/tools/taCodegenServe.js", "--engine=wasm", NULL};
+      if( codegen_pipe_open(&tswasmAbstractPipe, tswasmArgv) == TA_TEST_PASS )
+      {
+         ErrorNumber e;
+         codegen_engine_expect_abstract();
+         test_abstract_set_server(&tswasmAbstractPipe, "tswasm");
+         e = test_abstract_server_metadata(functionFilter);
+         if( e == TA_TEST_PASS )
+            e = test_abstract();
+         test_abstract_set_server(NULL, NULL);
+         codegen_pipe_close(&tswasmAbstractPipe);
+         if( retValue == TA_TEST_PASS && e != TA_TEST_PASS )
+            retValue = e;
+      }
+      else
+      {
+         ABSTRACT_SERVER_MISSING("tswasm", codegenLanguageFilter, retValue);
       }
    }
    /* Go abstract parity: the same two passes, against the package
@@ -993,7 +1018,7 @@ static ErrorNumber testTAFunction_ALL( void )
                                 "All Moving Averages (SMA..T3, MA)" );
    DO_TEST( test_func_wma,      "WMA,HMA/RESEED" );
    DO_TEST( test_func_per_hl,   "AROON,AROONOSC,CORREL,BETA,MIDPRICE" );
-   DO_TEST( test_func_per_hlc,  "CCI,WILLR,ULTOSC,NATR,ACCBANDS,WAD" );
+   DO_TEST( test_func_per_hlc,  "CCI,WILLR,ULTOSC,NATR,ACCBANDS,WAD,TYPPRICE,WCLPRICE" );
    DO_TEST( test_func_per_ohlc, "BOP,AVGPRICE" );
    DO_TEST( test_func_rsi,      "RSI,CMO" );
    DO_TEST( test_func_imi, "IMI" );
@@ -1005,7 +1030,7 @@ static ErrorNumber testTAFunction_ALL( void )
    DO_TEST( test_func_sar,      "SAR,SAREXT" );
    DO_TEST( test_func_stoch,    "STOCH,STOCHF,STOCHRSI" );
    DO_TEST( test_func_per_hlcv, "MFI,AD,ADOSC" );
-   DO_TEST( test_func_per_cv,   "NVI,PVI,PVT" );
+   DO_TEST( test_func_per_cv,   "NVI,PVI,PVT,OBV" );
    DO_TEST( test_func_1in_2out, "PHASOR,SINE,HT_PHASOR,HT_SINE" );
    DO_TEST( test_func_per_ema,  "TRIX" );
    DO_TEST( test_func_macd,     "MACD,MACDFIX,MACDEXT" );
@@ -1023,6 +1048,7 @@ static ErrorNumber testTAFunction_ALL( void )
    DO_TEST( test_func_kurtosis, "KURTOSIS" );
    DO_TEST( test_func_skew,     "SKEW" );
    DO_TEST( test_func_sharpe,   "SHARPE" );
+   DO_TEST( test_func_hv,       "HV" );
    DO_TEST( test_func_sortino,  "SORTINO" );
    DO_TEST( test_func_median,   "MEDIAN" );
    /* CORREL numerical robustness (#242). Separate from the per_hl group so the
@@ -1050,6 +1076,7 @@ static ErrorNumber testTAFunction_ALL( void )
    DO_TEST( test_func_mavp,     "MAVP/GROUPING" );
    DO_TEST( test_func_s_overflow, "MATH,ADD,SUB,MULT,DIV" );
    DO_TEST( test_func_div_zero, "DIV,DIVZERO" );
+   DO_TEST( test_func_flat_decay, "FLAT-DECAY,PLUS_DI,MINUS_DI,DX,ADX,TSI,SMI,RSI,CMO,DOSC,CVI,MASSI" );
    /* CDL* is a prefix claim: this one group covers every candlestick, so
     * naming any of them reaches it without the tag listing all 61. */
    DO_TEST( test_candlestick,   "All Candlesticks,CDL*" );
@@ -1065,6 +1092,7 @@ static ErrorNumber testTAFunction_ALL( void )
    DO_TEST( test_func_composite2, "SMI,COPPOCK,ER" );
    DO_TEST( test_func_marketfi, "MARKETFI" );
    DO_TEST( test_func_fisher,   "FISHER" );
+   DO_TEST( test_func_ssf,      "SSF" );
    DO_TEST( test_func_kvo, "KVO" );
    DO_TEST( test_func_ichimoku, "ICHIMOKU" );
    DO_TEST( test_func_alligator, "ALLIGATOR" );
@@ -1083,6 +1111,8 @@ static ErrorNumber testTAFunction_ALL( void )
    DO_TEST( test_func_chop,      "CHOP,CHOPTR" );
    DO_TEST( test_func_cmf,       "CMF" );
    DO_TEST( test_func_kc,        "KC" );
+   DO_TEST( test_func_maenv,     "MAENV" );
+   DO_TEST( test_func_cpr,       "CPR" );
    DO_TEST( test_func_donchian,  "DONCHIAN" );
    DO_TEST( test_func_rma,       "RMA" );
    DO_TEST( test_func_cksp,      "CKSP" );
@@ -1122,6 +1152,16 @@ static ErrorNumber testTAFunction_ALL( void )
    DO_TEST( test_func_cvi,       "CVI" );
    DO_TEST( test_func_massi,     "MASSI" );
    DO_TEST( test_func_rvol,      "RVOL" );
+   DO_TEST( test_func_ulcer_roll, "ULCER_ROLL" );
+   DO_TEST( test_func_ulcer,      "ULCER" );
+   DO_TEST( test_func_maxdd,      "MAXDD" );
+   DO_TEST( test_func_psy,       "PSY" );
+   DO_TEST( test_func_zscore,    "ZSCORE" );
+   DO_TEST_LBL( test_func_ema_variation,
+            "EMAVARIATION,FIRST_BAR_SEED,EMA,DEMA,TEMA,TRIX,MACD,MACDFIX,MACDEXT,MACDV,"
+            "APO,PPO,PVO,TSI,DOSC,CVI,SMI,EFI,ERI,MASSI,STC,WAVETREND,PSO,ZLEMA,KC,KSTEXT,"
+            "MA,MAVP,MAENV,BBANDS,BBW,PERCENTB,STOCH,STOCHF,STOCHRSI,KDJ",
+            "EMA variation" );
    DO_TEST( test_func_variants,  "TA_S_,VARIANT" );
    DO_TEST( test_candle_precision, "CDLDOJI,CANDLE,VARIANT,PRECISION" );
    DO_TEST_LBL( test_func_rolling_extremum,

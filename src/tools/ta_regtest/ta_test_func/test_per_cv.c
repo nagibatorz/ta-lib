@@ -49,7 +49,8 @@
 /* Description:
  *
  *     Test functions whose inputs are (close, volume) with one real output
- *     and no optional parameter: NVI, PVI (issue #126) and PVT (issue #364).
+ *     and no optional parameter: NVI, PVI (issue #126), PVT (issue #364)
+ *     and OBV (issue #704).
  *
  *     NVI and PVI are cumulative volume indices seeded at 1000 and updated by
  *     the bar's percentage price change only when volume fell (NVI) / rose
@@ -94,6 +95,7 @@ typedef enum {
 TA_NVI_TEST,
 TA_PVI_TEST,
 TA_PVT_TEST,
+TA_OBV_TEST,
 } TA_TestId;
 
 typedef struct
@@ -167,6 +169,21 @@ static TA_Test tableTest[] =
    { 0, TA_PVT_TEST, 0, 251, TA_SUCCESS, 125,  4062669.8867437406,   0, 252 },
    { 0, TA_PVT_TEST, 0, 251, TA_SUCCESS, 200,  1131316.760423244,    0, 252 },
    { 0, TA_PVT_TEST, 0, 251, TA_SUCCESS, 251, -6045790.0001211911,   0, 252 }, /* Last Value */
+
+   /*************/
+   /* OBV TEST  */
+   /*************/
+   /* Provenance: independent pure-Python textbook OBV reference on this
+    * same 252-bar series (seed OBV[0] = V[0], then add the bar's volume
+    * when close rose, subtract it when close fell, carry forward on an
+    * equal close -- bar 101). Values are exact integers. */
+   { 1, TA_OBV_TEST, 0, 251, TA_SUCCESS,   0,   4077500.0,         0, 252 }, /* First Value (seed = V[0]) */
+   { 0, TA_OBV_TEST, 0, 251, TA_SUCCESS,   1,   9033400.0,         0, 252 },
+   { 0, TA_OBV_TEST, 0, 251, TA_SUCCESS,  50,  -9878400.0,         0, 252 },
+   { 0, TA_OBV_TEST, 0, 251, TA_SUCCESS, 101,  13008400.0,         0, 252 }, /* Equal close: carried forward */
+   { 0, TA_OBV_TEST, 0, 251, TA_SUCCESS, 125,  41231600.0,         0, 252 },
+   { 0, TA_OBV_TEST, 0, 251, TA_SUCCESS, 200,  -6027700.0,         0, 252 },
+   { 0, TA_OBV_TEST, 0, 251, TA_SUCCESS, 251, -55167600.0,         0, 252 }, /* Last Value */
 };
 
 #define NB_TEST (sizeof(tableTest)/sizeof(TA_Test))
@@ -294,6 +311,9 @@ static TA_RetCode callFunc( TA_TestId    theFunction,
    case TA_PVT_TEST:
       return TA_PVT( startIdx, endIdx, inClose, inVolume,
                      outBegIdx, outNbElement, outReal );
+   case TA_OBV_TEST:
+      return TA_OBV( startIdx, endIdx, inClose, inVolume,
+                     outBegIdx, outNbElement, outReal );
    default:
       return TA_INTERNAL_ERROR(180);
    }
@@ -330,6 +350,7 @@ static TA_RetCode rangeTestFunction( TA_Integer    startIdx,
    case TA_NVI_TEST: *lookback = TA_NVI_Lookback(); break;
    case TA_PVI_TEST: *lookback = TA_PVI_Lookback(); break;
    case TA_PVT_TEST: *lookback = TA_PVT_Lookback(); break;
+   case TA_OBV_TEST: *lookback = TA_OBV_Lookback(); break;
    default:          *lookback = 0;                 break;
    }
 
@@ -391,6 +412,7 @@ static ErrorNumber do_test( const TA_History *history,
       case TA_NVI_TEST: funcName = "NVI"; break;
       case TA_PVI_TEST: funcName = "PVI"; break;
       case TA_PVT_TEST: funcName = "PVT"; break;
+      case TA_OBV_TEST: funcName = "OBV"; break;
       /* Naming the wrong function here does not fail: it silently compares this
        * function's C output against a DIFFERENT one in every other language. */
       default:          return TA_TESTUTIL_TFRR_BAD_PARAM;
